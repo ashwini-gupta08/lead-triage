@@ -149,7 +149,6 @@ async function refresh(){
     const d=await api('/api/leads?status='+filter+($('#q').value?'&q='+encodeURIComponent($('#q').value):'')); counts=d.counts; renderFilters();
     $('#empty').hidden=d.leads.length>0;
     $('#rows').innerHTML=d.leads.map(l=>{const x=l.extracted||{};return `<tr data-id="${l.id}"><td class="small">${new Date(l.created_at).toLocaleString()}</td><td><span class="badge ${l.status}">${l.status.replace('_',' ')}</span></td><td>${esc(x.contact_name||'—')}<div class="small mute">${esc(x.email||'')}</div></td><td>${esc(x.company_name||x.company_domain||'—')}</td><td>${esc(x.intent)}</td><td>${x.confidence_score??''}</td><td>${l.webhook_status?`<span class="badge ${l.webhook_status}">${l.webhook_status}</span>`:'—'}</td></tr>`}).join('');
-    if(openId&&$('#drawer').classList.contains('open')&&!document.activeElement.closest('#drawer'))drawLead(openId,true);
   }catch(e){console.error(e)}
 }
 $('#rows').onclick=e=>{const tr=e.target.closest('tr');if(tr)openLead(tr.dataset.id)};
