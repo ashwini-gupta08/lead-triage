@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test --no-warnings test/"
+    "test": "node --test --no-warnings test/*.test.js"
   },
   "engines": { "node": ">=22.13" },
   "license": "MIT"
