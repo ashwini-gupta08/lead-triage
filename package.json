@@ -1,0 +1,14 @@
+{
+  "name": "lead-triage",
+  "version": "1.0.0",
+  "description": "Messy Lead Intake & Triage Pipeline (zero-dependency Node 22)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test --no-warnings test/"
+  },
+  "engines": { "node": ">=22.13" },
+  "license": "MIT"
+}
