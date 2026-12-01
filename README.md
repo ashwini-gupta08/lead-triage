@@ -2,7 +2,7 @@
 
 Messy lead text (form / CSV / webhook) → LLM extraction (strictly validated) → live DNS + HTTP enrichment → deterministic routing → human review queue → outbound webhook. No login; dashboard and API are open.
 
-**Live app:** `https://YOUR-APP.onrender.com`  ·  **Zero npm dependencies** (Node 22: built-in `fetch`, `node:sqlite`, `node:dns`).
+**Live app:** `lead-triage-o0ky.onrender.com/`  ·  **Zero npm dependencies** (Node 22: built-in `fetch`, `node:sqlite`, `node:dns`).
 
 ## Try the live API
 
