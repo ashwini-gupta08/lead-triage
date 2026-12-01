@@ -1,1 +1,193 @@
-<!doctype html><title>x</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lead Intake & Triage</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14171c;--mute:#66707d;--line:#e3e6ea;--brand:#2f5bea;--ok:#12805c;--warn:#b26a00;--bad:#c0392b;--info:#5b3fd1}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#171b21;--ink:#e8ebef;--mute:#8d97a4;--line:#2a313a;--brand:#6b8cff;--ok:#3ecf9e;--warn:#f0b24a;--bad:#ff7a6b;--info:#a493ff}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0}h2{font-size:15px;margin:0 0 10px}
+main{max-width:1200px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+textarea{min-height:110px;resize:vertical}
+button{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--brand)}button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button.ok{background:var(--ok);border-color:var(--ok);color:#fff}button.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1;min-width:200px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}.tab{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:none}
+.tab.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.mute{color:var(--mute)}.small{font-size:12px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:600}tbody tr{cursor:pointer}tbody tr:hover{background:var(--bg)}
+.scroll{overflow-x:auto}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid currentColor;white-space:nowrap}
+.AUTO_QUALIFIED,.APPROVED,.DELIVERED,.done{color:var(--ok)}.NEEDS_REVIEW,.NOT_SENT,.queued,.processing,.duplicate{color:var(--warn)}.REJECTED,.FAILED,.failed{color:var(--bad)}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:6px 0;font-size:12px}
+#drawer{position:fixed;inset:0 0 0 auto;width:min(620px,100%);background:var(--card);border-left:1px solid var(--line);box-shadow:-8px 0 30px #0004;transform:translateX(105%);transition:transform .2s;overflow-y:auto;padding:16px;z-index:5}
+#drawer.open{transform:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid2 label{font-size:12px;color:var(--mute)}
+.tl{border-left:2px solid var(--line);margin-left:6px;padding-left:12px}.tl div{margin-bottom:10px;position:relative}
+.tl div:before{content:"";position:absolute;left:-18px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--brand)}
+.msg{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--bg);border:1px solid var(--line)}
+.meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0}.meter i{display:block;height:100%;background:var(--brand);width:0;transition:width .3s}
+@media(max-width:600px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lead Intake &amp; Triage</h1>
+  <div class="row grow" style="max-width:640px;justify-content:flex-end">
+    <input id="wh" class="grow" placeholder="Outbound webhook URL (e.g. https://webhook.site/...)" aria-label="Outbound webhook URL">
+    <button id="whsave">Save webhook</button><span id="whmsg" class="small mute"></span>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <div class="tabs" style="margin-bottom:12px"><button class="tab on" data-mode="single">Single lead</button><button class="tab" data-mode="csv">Bulk CSV upload</button></div>
+    <div id="single">
+      <div class="row" style="margin-bottom:8px"><span class="mute small">Try a sample:</span><span id="presets" class="row"></span></div>
+      <div class="row" style="margin-bottom:8px"><select id="source" style="width:auto"><option>email</option><option>form</option><option>dm</option><option>transcript</option></select><span class="mute small">source</span></div>
+      <textarea id="raw" placeholder="Paste a messy email, DM, form submission or transcript…" maxlength="10000"></textarea>
+      <div class="row" style="margin-top:8px"><button id="submit" class="primary">Process lead</button><span id="smsg" class="small mute"></span></div>
+      <div id="sresult"></div>
+    </div>
+    <div id="csv" hidden>
+      <p class="mute small" style="margin-top:0">Columns: <code>source</code> (email|form|dm|transcript), <code>raw_text</code>, optional <code>external_id</code>. Max 100 rows. Bad rows are isolated; the rest still process. <a href="/sample.csv" download>Download sample CSV</a></p>
+      <div class="row"><input type="file" id="file" accept=".csv,text/csv" class="grow"><button id="upload" class="primary">Upload &amp; process</button></div>
+      <div id="bprog"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <div class="tabs" id="filters"></div>
+      <div class="row"><input id="q" placeholder="Search…" style="width:160px"><a id="export" href="#"><button>Export CSV</button></a></div>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Created</th><th>Status</th><th>Contact</th><th>Company</th><th>Intent</th><th>Conf.</th><th>Webhook</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p id="empty" class="mute" hidden>No leads here yet. Try a sample above.</p>
+  </section>
+</main>
+<aside id="drawer" aria-label="Lead detail"></aside>
+
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FILTERS=[['ALL','All'],['AUTO_QUALIFIED','Auto-Qualified'],['NEEDS_REVIEW','Needs Review'],['APPROVED','Approved'],['REJECTED','Rejected']];
+let filter='ALL', counts={}, openId=null;
+const PRESETS=[
+ ['Messy but legit',"email","fwd: hi!! got your contact from a friend. we run a 40-person logistics startup called FreightPulse (freightpulse.com) and our ops team is drowning in manual whatsapp orders. can we hop on a call this week? need to fix this before Q1. - Neha, neha@freightpulse.com"],
+ ['Gmail / vague',"email","hey do u guys build custom ai agents? we might need one for our clinic soon, let me know pricing. reach me at doc.rahul99@gmail.com"],
+ ['Spam',"form","BUY CHEAP FOLLOWERS NOW CLICK HERE!!!"],
+ ['Support, no contact',"dm","looking for help with a billing bug on our account, no email attached"],
+];
+async function api(path,opts={}){
+  const r=await fetch(path,opts); const ct=r.headers.get('content-type')||''; const body=ct.includes('json')?await r.json():await r.text();
+  if(!r.ok) throw new Error(body.message||body.error||('HTTP '+r.status)); return body;
+}
+const jpost=(p,b)=>api(p,{method:'POST',headers:{'content-type':'application/json'},body:b?JSON.stringify(b):undefined});
+
+// presets & tabs
+$('#presets').innerHTML=PRESETS.map((p,i)=>`<button data-i="${i}">${esc(p[0])}</button>`).join('');
+$('#presets').onclick=e=>{const i=e.target.dataset.i; if(i==null)return; $('#source').value=PRESETS[i][1]; $('#raw').value=PRESETS[i][2];};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));$('#single').hidden=b.dataset.mode!=='single';$('#csv').hidden=b.dataset.mode!=='csv';});
+
+// settings
+async function loadSettings(){try{$('#wh').value=(await api('/api/settings')).webhook_url||''}catch{}}
+$('#whsave').onclick=async()=>{try{await api('/api/settings',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({webhook_url:$('#wh').value})});$('#whmsg').textContent='Saved ✓'}catch(e){$('#whmsg').textContent=e.message}};
+
+// single submit
+$('#submit').onclick=async()=>{
+  const raw=$('#raw').value; if(!raw.trim()){$('#smsg').textContent='Paste some text first.';return}
+  $('#submit').disabled=true;$('#smsg').textContent='Extracting, enriching and routing…';$('#sresult').innerHTML='';
+  try{
+    const r=await jpost('/api/ingest',{source:$('#source').value,raw_text:raw});
+    $('#smsg').textContent='';
+    $('#sresult').innerHTML=`<div class="msg"><span class="badge ${r.status}">${r.status}</span> ${r.duplicate?'<b>Duplicate</b> – returned the existing lead. ':''}${esc(r.routing_reason)} <a href="#" id="viewlead">View trace</a></div>`;
+    $('#viewlead').onclick=e=>{e.preventDefault();openLead(r.lead_id)};
+    refresh();
+  }catch(e){$('#smsg').textContent='';$('#sresult').innerHTML=`<div class="msg" style="color:var(--bad)">${esc(e.message)}</div>`}
+  $('#submit').disabled=false;
+};
+
+// csv upload with polling
+$('#upload').onclick=async()=>{
+  const f=$('#file').files[0]; if(!f){$('#bprog').innerHTML='<div class="msg">Choose a .csv file first.</div>';return}
+  if(f.size>512*1024){$('#bprog').innerHTML='<div class="msg" style="color:var(--bad)">File too large (max 512 KB).</div>';return}
+  $('#upload').disabled=true;
+  try{
+    const text=await f.text();
+    const b=await api('/api/upload',{method:'POST',headers:{'content-type':'text/csv'},body:text});
+    await poll(b.batch_id);
+  }catch(e){$('#bprog').innerHTML=`<div class="msg" style="color:var(--bad)">${esc(e.message)}</div>`}
+  $('#upload').disabled=false;
+};
+async function poll(id){
+  for(;;){
+    const b=await api('/api/batches/'+id); const fin=b.counts.done+b.counts.duplicate+b.counts.failed;
+    $('#bprog').innerHTML=`<div class="meter"><i style="width:${b.total?fin/b.total*100:0}%"></i></div>
+      <div class="small mute">${fin}/${b.total} processed · ${b.counts.done} done · ${b.counts.duplicate} duplicate · ${b.counts.failed} failed${b.finished?' — finished':''}</div>
+      <div class="scroll"><table><thead><tr><th>Row</th><th>ID</th><th>Result</th><th>Detail</th></tr></thead><tbody>${b.items.map(i=>`<tr data-lead="${esc(i.lead_id||'')}"><td>${i.line}</td><td>${esc(i.external_id||'')}</td><td><span class="badge ${i.status}">${i.status}</span> ${i.lead_status?`<span class="badge ${i.lead_status}">${i.lead_status}</span>`:''}</td><td class="small">${esc(i.error||'')}</td></tr>`).join('')}</tbody></table></div>`;
+    document.querySelectorAll('#bprog tr[data-lead]').forEach(tr=>tr.onclick=()=>tr.dataset.lead&&openLead(tr.dataset.lead));
+    refresh(); if(b.finished) return; await new Promise(r=>setTimeout(r,900));
+  }
+}
+
+// dashboard
+function renderFilters(){
+  $('#filters').innerHTML=FILTERS.map(([k,l])=>`<button class="tab ${k===filter?'on':''}" data-f="${k}">${l} (${counts[k]??0})</button>`).join('');
+  $('#export').href='/api/export.csv?status='+filter+($('#q').value?'&q='+encodeURIComponent($('#q').value):'');
+}
+$('#filters').onclick=e=>{if(e.target.dataset.f){filter=e.target.dataset.f;refresh()}};
+$('#q').oninput=()=>{clearTimeout(window._qt);window._qt=setTimeout(refresh,250)};
+async function refresh(){
+  try{
+    const d=await api('/api/leads?status='+filter+($('#q').value?'&q='+encodeURIComponent($('#q').value):'')); counts=d.counts; renderFilters();
+    $('#empty').hidden=d.leads.length>0;
+    $('#rows').innerHTML=d.leads.map(l=>{const x=l.extracted||{};return `<tr data-id="${l.id}"><td class="small">${new Date(l.created_at).toLocaleString()}</td><td><span class="badge ${l.status}">${l.status.replace('_',' ')}</span></td><td>${esc(x.contact_name||'—')}<div class="small mute">${esc(x.email||'')}</div></td><td>${esc(x.company_name||x.company_domain||'—')}</td><td>${esc(x.intent)}</td><td>${x.confidence_score??''}</td><td>${l.webhook_status?`<span class="badge ${l.webhook_status}">${l.webhook_status}</span>`:'—'}</td></tr>`}).join('');
+    if(openId&&$('#drawer').classList.contains('open')&&!document.activeElement.closest('#drawer'))drawLead(openId,true);
+  }catch(e){console.error(e)}
+}
+$('#rows').onclick=e=>{const tr=e.target.closest('tr');if(tr)openLead(tr.dataset.id)};
+
+// detail drawer
+async function openLead(id){openId=id;await drawLead(id);$('#drawer').classList.add('open')}
+function closeDrawer(){$('#drawer').classList.remove('open');openId=null}
+async function drawLead(id){
+  let l; try{l=await api('/api/leads/'+id)}catch(e){return}
+  const x=l.extracted||{}, en=l.enrichment||{}, review=l.status==='NEEDS_REVIEW', canHook=['AUTO_QUALIFIED','APPROVED'].includes(l.status);
+  const inp=(k,label)=>`<div><label>${label}</label><input data-k="${k}" value="${esc(x[k]??'')}" ${review?'':'disabled'}></div>`;
+  const sel=(k,opts)=>`<div><label>${k}</label><select data-k="${k}" ${review?'':'disabled'}>${opts.map(o=>`<option ${x[k]===o?'selected':''}>${o}</option>`).join('')}</select></div>`;
+  $('#drawer').innerHTML=`
+   <div class="row" style="justify-content:space-between"><h2>Lead ${esc(l.id)} <span class="badge ${l.status}">${l.status}</span></h2><button id="close">✕</button></div>
+   <div class="msg">${esc(l.routing_reason)}</div>
+   <h2 style="margin-top:14px">Raw input <span class="mute small">(${esc(l.source)}${l.external_id?' · '+esc(l.external_id):''})</span></h2><pre>${esc(l.raw_text)}</pre>
+   <h2>Extracted ${review?'<span class="mute small">(editable)</span>':''}</h2>
+   <div class="grid2">${inp('contact_name','contact_name')}${inp('email','email')}${inp('company_name','company_name')}${inp('company_domain','company_domain')}${inp('budget','budget')}${sel('intent',['SALES','PARTNERSHIP','SUPPORT','SPAM','UNKNOWN'])}${sel('urgency',['HIGH','MEDIUM','LOW'])}<div><label>confidence</label><input value="${x.confidence_score}" disabled></div></div>
+   <div style="margin-top:8px"><label class="small mute">summary</label><textarea data-k="summary" ${review?'':'disabled'} style="min-height:56px">${esc(x.summary)}</textarea></div>
+   <p class="small mute">missing_fields: ${esc((x.missing_fields||[]).join(', ')||'none')}</p>
+   <div class="row" style="margin:8px 0">${review?'<button id="save">Save edits &amp; re-verify</button><button id="approve" class="ok">Approve</button><button id="reject" class="bad">Reject</button>':''}${canHook?'<button id="retry">Retry webhook</button>':''}</div>
+   <div id="dmsg" class="small"></div>
+   <h2>Enrichment</h2><pre>${esc(JSON.stringify(en,null,2))}</pre>
+   <h2>Outbound webhook ${l.webhook_status?`<span class="badge ${l.webhook_status}">${l.webhook_status}</span>`:''}</h2>
+   <pre>${esc(JSON.stringify(l.webhook_log||[],null,2))}</pre>
+   <h2>Execution trace</h2><div class="tl">${(l.trace||[]).map(t=>`<div><b>${esc(t.step)}</b> <span class="small mute">${new Date(t.at).toLocaleTimeString()}</span><pre>${esc(JSON.stringify(Object.fromEntries(Object.entries(t).filter(([k])=>!['step','at'].includes(k))),null,1))}</pre></div>`).join('')}</div>
+   <h2>Full JSON</h2><pre>${esc(JSON.stringify({extracted:l.extracted,enrichment:l.enrichment,routing_reason:l.routing_reason},null,2))}</pre>`;
+  $('#close').onclick=closeDrawer;
+  const msg=t=>$('#dmsg').textContent=t;
+  const act=(sel,fn)=>{const b=$(sel);if(b)b.onclick=async()=>{b.disabled=true;try{await fn();await drawLead(id);refresh()}catch(e){msg(e.message);b.disabled=false}}};
+  act('#save',async()=>{const ex={};document.querySelectorAll('#drawer [data-k]').forEach(i=>ex[i.dataset.k]=i.value.trim()===''?null:i.value.trim());await api('/api/leads/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({extracted:ex})})});
+  act('#approve',()=>jpost(`/api/leads/${id}/approve`));
+  act('#reject',()=>jpost(`/api/leads/${id}/reject`));
+  act('#retry',()=>jpost(`/api/leads/${id}/retry-webhook`));
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
+
+loadSettings();refresh();setInterval(refresh,8000);
+</script>
+</body>
+</html>
